@@ -1,29 +1,53 @@
 from kyber_py.kyber import Kyber512
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import os, sys
+import os
 import socket
+from time import sleep
 
-import socket             
+# Create a socket object
+s = socket.socket()
+response = None
+# Define the port 
+port = 12345
 
-# Create a socket object 
-s = socket.socket()         
+# Connect to the server
+s.connect(('127.0.0.1', port))
 
-# Define the port on which you want to connect 
-port = 12345                
-
-# connect to the server on local computer 
-s.connect(('127.0.0.1', port)) 
-
-# receive data from the server and decoding to get the string.
-print("Recieved message :")
+# Receive public key from server
+print("Receiving public key...")
+sleep(1)
 pk = s.recv(1024)
-print('Pair key is collected succesfully')
+print('Public key received successfully')
 
-# Now creating a ciphertext (ct) and a shared secret (ss) using server pk
-key, ct = Kyber512.encaps(pk)
+# Create a ciphertext and a shared secret using server's public key
+key_client, ct = Kyber512.encaps(pk)
+print("Sending Ciphertext")
+sleep(1)
+s.sendall(ct)
+print('Ciphertext sent successfully')
 
-s.send(ct)
-print('ciphertext sended succesfully')
+# Recieve the response of connection 
+response = b'False'
 
-# close the connection 
-s.close()     
+while response == b'False':
+    # Input and encrypt password
+    pass_client = input("Enter your password: ").encode()
+
+    aesgcm = AESGCM(key_client)
+    nonce = os.urandom(12)
+    ctc = aesgcm.encrypt(nonce, pass_client, None)
+
+    # Send the nonce and encrypted password to the server
+    s.sendall(nonce)
+    print("Nonce sent.")
+    s.sendall(ctc)
+    print("Encrypted password sent.")
+    
+    print("Waiting for response...")
+    response = s.recv(1024)  # Receive the response as bytes
+    if response == b'False':
+        print("Password incorrect, retry.")
+    else:
+        print("Password is correct.")
+# Close the connection
+s.close()
